@@ -1,67 +1,539 @@
-# Land or Die • Flight Playtest 0.9
+# ws: a Node.js WebSocket library
 
-This is a complete fresh-install package. All three aircraft are unlocked. This is a fictional arcade game for WebXR, modern desktop browsers and touchscreens.
+[![Version npm](https://img.shields.io/npm/v/ws.svg?logo=npm)](https://www.npmjs.com/package/ws)
+[![CI](https://img.shields.io/github/actions/workflow/status/websockets/ws/ci.yml?branch=master&label=CI&logo=github)](https://github.com/websockets/ws/actions?query=workflow%3ACI+branch%3Amaster)
+[![Coverage Status](https://img.shields.io/coveralls/websockets/ws/master.svg?logo=coveralls)](https://coveralls.io/github/websockets/ws)
 
-## First install
+ws is a simple to use, blazing fast, and thoroughly tested WebSocket client and
+server implementation.
 
-1. Extract the entire archive. Put the files and folders inside it at the top level of your GitHub repository. You should see Dockerfile alongside public, vendor, tests, package.json and server.js. Upload all folders.
-2. On Render create a Web Service linked to the branch you uploaded. Choose Docker. Leave Root Directory blank and set Dockerfile Path to `./Dockerfile`. The optional health check is `/health`. No secrets or additional commands are required.
-3. Open the HTTPS service address in the Quest browser. Pick a plane and a mode, start the flight and choose Enter VR. This button appears only when the browser reports support for immersive VR. Choose Performance mode before entering VR to reduce resolution.
-4. To play with a friend, both players open the same service. One chooses Host crew and Create room. The other chooses Join crew and enters the five-character code on the pilot's display. Both can then enter VR. Share room codes privately.
-5. Keep one service instance for multiplayer. Rooms, short codes and the multiplayer score list live in the server process. A service restart clears them. If the cabin player leaves, the pilot can continue and the seat reopens. Leaving as pilot ends the room.
+Passes the quite extensive Autobahn test suite: [server][server-report],
+[client][client-report].
 
-For local desktop testing, run `node server.js` in this folder using Node 22 or newer. Open `http://localhost:10000`. Both Three.js and ws are included with their licenses. No package installation or third-party CDN is needed. Run `npm test` for simulation and server tests. The server uses the PORT environment variable with 10000 as its fallback. GitHub Pages alone cannot run this room server.
+**Note**: This module does not work in the browser. The client in the docs is a
+reference to a backend with the role of a client in the WebSocket communication.
+Browser clients must use the native
+[`WebSocket`](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
+object. To make the same code work seamlessly on Node.js and the browser, you
+can use one of the many wrappers available on npm, like
+[isomorphic-ws](https://github.com/heineiuo/isomorphic-ws).
 
-## Your first flight
+## Table of Contents
 
-Choose Training and the Kestrel 42. Use the on-screen hints and the green marker. In this arcade game, build speed to about 35–45 m/s, pitch up briefly and tap LEVEL to steady the nose. The plane keeps moving when you enter the cabin. Level assist never chooses a route or lands for you.
+- [Protocol support](#protocol-support)
+- [Installing](#installing)
+  - [Legacy opt-in for performance](#legacy-opt-in-for-performance)
+- [API docs](#api-docs)
+- [WebSocket compression](#websocket-compression)
+- [Usage examples](#usage-examples)
+  - [Sending and receiving text data](#sending-and-receiving-text-data)
+  - [Sending binary data](#sending-binary-data)
+  - [Simple server](#simple-server)
+  - [External HTTP/S server](#external-https-server)
+  - [Multiple servers sharing a single HTTP/S server](#multiple-servers-sharing-a-single-https-server)
+  - [Client authentication](#client-authentication)
+  - [Server broadcast](#server-broadcast)
+  - [Round-trip time](#round-trip-time)
+  - [Use the Node.js streams API](#use-the-nodejs-streams-api)
+  - [Other examples](#other-examples)
+- [FAQ](#faq)
+  - [How to get the IP address of the client?](#how-to-get-the-ip-address-of-the-client)
+  - [How to detect and close broken connections?](#how-to-detect-and-close-broken-connections)
+  - [How to connect via a proxy?](#how-to-connect-via-a-proxy)
+- [Changelog](#changelog)
+- [License](#license)
 
-The instrument panel shows altitude above the game plane, speed, vertical speed, gear, flaps, power, fuel, distance and direction. The side displays show passenger status and the direction to the destination. The amber dot goes at the top of the navigation circle when heading toward the airport.
+## Protocol support
 
-To finish a route, touch down on the destination strip with the gear fully down. Keep game speed at or below 54 m/s, vertical descent at or below 8 m/s and bank close to level. A soft touchdown in open terrain at or below 39 m/s counts as a field landing. Only the designated runway completes the route. Overrunning a runway while still on the ground can lead to a collision. These rules are invented for this game and have no real aviation use.
+- **HyBi drafts 07-12** (Use the option `protocolVersion: 8`)
+- **HyBi drafts 13-17** (Current default, alternatively option
+  `protocolVersion: 13`)
 
-| Action | Quest Touch | Desktop |
-|---|---|---|
-| Increase or decrease power | Left stick forward or back | E or Q |
-| Pitch and steer in the seat | Right stick | Arrows or WASD |
-| Brake on the ground | Left trigger | Space |
-| Select a cockpit button | Aim and press trigger | Click |
-| Hold yoke or throttle | Aim, squeeze grip and move the controller | Arrows and E or Q |
-| Gear / flaps / Level | Cockpit or X → Switches | G / F / L |
-| Seatbelt sign / announcement | BELTS / CALL | B / I |
-| Walk cabin or return to pilot seat | B as pilot | C |
-| Move / strafe when walking | Left stick | WASD |
-| Look or turn | Headset and right stick | Drag to look, left and right arrows to turn |
-| Choose tools and passengers | X → Tools or Passengers | T or H |
-| Use selected repair tool | A or USE TOOL | R |
-| Chase view | Y | V |
-| Flight menu | X | Esc or Menu |
-| Leave a stopped aircraft / arcade glide | X → Exit aircraft or Glide | X or P |
-| Restock while parked on a runway | X → Restock | Z |
+## Installing
 
-During touch play use the round pad, +/− buttons, swipe to look and tap the action bar or Menu. To re-center a dragged desktop view, double-click the scene. If the plane stops responding in chase view, check that you still occupy the pilot seat.
+```
+npm install ws
+```
 
-## Crew handbook
+### Legacy opt-in for performance
 
-- The pilot flies. The second player handles the cabin. Solo help automatically tends to calls and faults while airborne. The helper never flies the plane.
-- Look for an amber call lamp. Select a passenger with an empty hand to talk, or select a sandwich or water and then the passenger. Each passenger has individual calm and requests. If anyone reaches zero, a 12-second irreversible cockpit emergency begins. A landing before the timer runs out can save the flight.
-- Take a tool from the rear rack using the trigger or grip. You can also use the Tools list. Select the matching tool and use it twice per fault. The live display shows progress. The service bay is an enclosed side platform. Return to the cabin through its RETURN button. Grip selections release when you let go. Menu selections stay equipped until changed.
-- Overhead bins, a movable food cart, working wipers, seatbelts, cabin lights, temperature controls and announcements are available. Blackwing's Aurora switch creates an in-game light display. Optional spoken announcements use the browser's installed voice service where available.
-- Arcade Glide becomes available once the game altitude is at least 10 m. Your canopy opens automatically. Use your movement controls to steer. On the ground you can walk, use Drive cart and explore the simple terminal and hangar. Pickup brings you beside a parked aircraft. Use Board nearby. If the pilot glides away while airborne, the aircraft keeps moving unattended. Use Restart if stranded.
-- Flight plan returns to the browser menu. In a crew room only the pilot can pause, resume or restart. The host can use Pause flight while coordinating with a friend. In solo, opening the desktop menu pauses the game. The VR action panel keeps the simulation running until Pause flight is selected.
+On older Node.js versions, ws can leverage optional binary modules to optimize
+performance.
 
-## Modes and records
+- `npm install --save-optional bufferutil`: Provides binary polyfills for
+  [`http.websocketMask()`][] and [`http.websocketUnmask()`][].
+- `npm install --save-optional utf-8-validate`: Provides a binary polyfill for
+  [`buffer.isUtf8()`][].
 
-Training has a clear short route. Easy and Medium add changing weather and failures. Hard and Nightmare add city approaches, narrow strips and increasingly frequent failures. Free Flight has no scheduled emergencies. Custom Flight configures the world seed, weather, call interval, passenger count, city, route length and night start.
+On newer Node.js versions (v26.12.0 or later for bufferutil, and v18.14.0 or
+later for utf-8-validate) that feature built-in alternatives, these modules are
+not loaded even if installed.
 
-Endless sets another destination each time you reach the current one. Restock and continue. Terrain streams in repeating airport regions with seeded variations. Long runs are subject to normal browser and floating-point limits.
+To force ws not to use [bufferutil][] or [utf-8-validate][] on the older Node.js
+versions where they would otherwise be loaded, set the
+[`WS_NO_BUFFER_UTIL`](./doc/ws.md#ws_no_buffer_util) and
+[`WS_NO_UTF_8_VALIDATE`](./doc/ws.md#ws_no_utf_8_validate) environment
+variables. This can be useful to enhance security in systems where a user can
+put a package in the package search path of an application of another user, due
+to how the Node.js resolver algorithm works.
 
-Solo progress autosaves approximately every 15 game seconds and when returning to the flight plan. Resume on the same browser and site. This build uses a separate save slot from the expanded prototype. A new solo flight replaces this slot when it saves. Crew flights are temporary. Flight log stores personal bests, recent results, local XP and the most recent recorded flight. Exterior replay reconstructs the aircraft path and weather. It retains up to about an hour of recent samples, depending on frame rate and available browser storage. Replays exclude cockpit interactions, sound and avatar motion. The server shows the ten longest qualifying Endless room runs after the host exits, restarts or ends a flight, using anonymous tags.
+## API docs
 
-For testing, choose Settings → Test console, enter 0911, then start a solo flight and open Menu → Test console. The code is a convenience switch. It grants no server privileges. Test actions disable new scores and saves for that run. The console includes weather, all 20 faults, a passenger call, supply refill and a preset final approach.
+See [`/doc/ws.md`](./doc/ws.md) for Node.js-like documentation of ws classes and
+utility functions.
 
-## Verification and limits
+## WebSocket compression
 
-Local tests cover all three aircraft from departure to a designated arrival, collision responses, gear, stability, passenger needs and panic, repair controls, Endless progression, generated terrain, two WebSocket clients, crew actions, restart, disconnection and rejoining. Chromium checks also exercised simulated headset inputs, moving through the cabin, room synchronization, glide, a ground cart, local resume and replay.
+ws supports the [permessage-deflate extension][permessage-deflate] which enables
+the client and server to negotiate a compression algorithm and its parameters,
+and then selectively apply it to the data payloads of each WebSocket message.
 
-The aircraft, people, weather and scenery use original low-poly graphics. Collisions use simplified volumes. The crew avatars approximate tracked poses. The intercom uses preset calls. No voice chat, paid upgrades, permanent online accounts or permanent global score service are included. This version has not been tested on physical Quest hardware or on a live Render service.
+The extension is disabled by default on the server and enabled by default on the
+client. It adds a significant overhead in terms of performance and memory
+consumption so we suggest to enable it only if it is really needed.
+
+Note that Node.js has a variety of issues with high-performance compression,
+where increased concurrency, especially on Linux, can lead to [catastrophic
+memory fragmentation][node-zlib-bug] and slow performance. If you intend to use
+permessage-deflate in production, it is worthwhile to set up a test
+representative of your workload and ensure Node.js/zlib will handle it with
+acceptable performance and memory usage.
+
+Tuning of permessage-deflate can be done via the options defined below. You can
+also use `zlibDeflateOptions` and `zlibInflateOptions`, which is passed directly
+into the creation of [raw deflate/inflate streams][node-zlib-deflaterawdocs].
+
+See [the docs][ws-server-options] for more options.
+
+```js
+import WebSocket, { WebSocketServer } from 'ws';
+
+const wss = new WebSocketServer({
+  port: 8080,
+  perMessageDeflate: {
+    zlibDeflateOptions: {
+      // See zlib defaults.
+      chunkSize: 1024,
+      memLevel: 7,
+      level: 3
+    },
+    zlibInflateOptions: {
+      chunkSize: 10 * 1024
+    },
+    // Other options settable:
+    clientNoContextTakeover: true, // Defaults to negotiated value.
+    serverNoContextTakeover: true, // Defaults to negotiated value.
+    serverMaxWindowBits: 10, // Defaults to negotiated value.
+    // Below options specified as default values.
+    concurrencyLimit: 10, // Limits zlib concurrency for perf.
+    threshold: 1024 // Size (in bytes) below which messages
+    // should not be compressed if context takeover is disabled.
+  }
+});
+```
+
+The client will only use the extension if it is supported and enabled on the
+server. To always disable the extension on the client, set the
+`perMessageDeflate` option to `false`.
+
+```js
+import WebSocket from 'ws';
+
+const ws = new WebSocket('ws://www.host.com/path', {
+  perMessageDeflate: false
+});
+```
+
+## Usage examples
+
+### Sending and receiving text data
+
+```js
+import WebSocket from 'ws';
+
+const ws = new WebSocket('ws://www.host.com/path');
+
+ws.on('error', console.error);
+
+ws.on('open', function open() {
+  ws.send('something');
+});
+
+ws.on('message', function message(data) {
+  console.log('received: %s', data);
+});
+```
+
+### Sending binary data
+
+```js
+import WebSocket from 'ws';
+
+const ws = new WebSocket('ws://www.host.com/path');
+
+ws.on('error', console.error);
+
+ws.on('open', function open() {
+  const array = new Float32Array(5);
+
+  for (var i = 0; i < array.length; ++i) {
+    array[i] = i / 2;
+  }
+
+  ws.send(array);
+});
+```
+
+### Simple server
+
+```js
+import { WebSocketServer } from 'ws';
+
+const wss = new WebSocketServer({ port: 8080 });
+
+wss.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  ws.on('message', function message(data) {
+    console.log('received: %s', data);
+  });
+
+  ws.send('something');
+});
+```
+
+### External HTTP/S server
+
+```js
+import { createServer } from 'https';
+import { readFileSync } from 'fs';
+import { WebSocketServer } from 'ws';
+
+const server = createServer({
+  cert: readFileSync('/path/to/cert.pem'),
+  key: readFileSync('/path/to/key.pem')
+});
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  ws.on('message', function message(data) {
+    console.log('received: %s', data);
+  });
+
+  ws.send('something');
+});
+
+server.listen(8080);
+```
+
+### Multiple servers sharing a single HTTP/S server
+
+```js
+import { createServer } from 'http';
+import { WebSocketServer } from 'ws';
+
+const server = createServer();
+const wss1 = new WebSocketServer({ noServer: true });
+const wss2 = new WebSocketServer({ noServer: true });
+
+wss1.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  // ...
+});
+
+wss2.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  // ...
+});
+
+server.on('upgrade', function upgrade(request, socket, head) {
+  const { pathname } = new URL(request.url, 'wss://base.url');
+
+  if (pathname === '/foo') {
+    wss1.handleUpgrade(request, socket, head, function done(ws) {
+      wss1.emit('connection', ws, request);
+    });
+  } else if (pathname === '/bar') {
+    wss2.handleUpgrade(request, socket, head, function done(ws) {
+      wss2.emit('connection', ws, request);
+    });
+  } else {
+    socket.destroy();
+  }
+});
+
+server.listen(8080);
+```
+
+### Client authentication
+
+```js
+import { createServer } from 'http';
+import { WebSocketServer } from 'ws';
+
+function onSocketError(err) {
+  console.error(err);
+}
+
+const server = createServer();
+const wss = new WebSocketServer({ noServer: true });
+
+wss.on('connection', function connection(ws, request, client) {
+  ws.on('error', console.error);
+
+  ws.on('message', function message(data) {
+    console.log(`Received message ${data} from user ${client}`);
+  });
+});
+
+server.on('upgrade', function upgrade(request, socket, head) {
+  socket.on('error', onSocketError);
+
+  // This function is not defined on purpose. Implement it with your own logic.
+  authenticate(request, function next(err, client) {
+    if (err || !client) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    socket.removeListener('error', onSocketError);
+
+    wss.handleUpgrade(request, socket, head, function done(ws) {
+      wss.emit('connection', ws, request, client);
+    });
+  });
+});
+
+server.listen(8080);
+```
+
+Also see the provided [example][session-parse-example] using `express-session`.
+
+### Server broadcast
+
+A client WebSocket broadcasting to all connected WebSocket clients, including
+itself.
+
+```js
+import WebSocket, { WebSocketServer } from 'ws';
+
+const wss = new WebSocketServer({ port: 8080 });
+
+wss.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  ws.on('message', function message(data, isBinary) {
+    wss.clients.forEach(function each(client) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(data, { binary: isBinary });
+      }
+    });
+  });
+});
+```
+
+A client WebSocket broadcasting to every other connected WebSocket clients,
+excluding itself.
+
+```js
+import WebSocket, { WebSocketServer } from 'ws';
+
+const wss = new WebSocketServer({ port: 8080 });
+
+wss.on('connection', function connection(ws) {
+  ws.on('error', console.error);
+
+  ws.on('message', function message(data, isBinary) {
+    wss.clients.forEach(function each(client) {
+      if (client !== ws && client.readyState === WebSocket.OPEN) {
+        client.send(data, { binary: isBinary });
+      }
+    });
+  });
+});
+```
+
+### Round-trip time
+
+```js
+import WebSocket from 'ws';
+
+const ws = new WebSocket('wss://websocket-echo.com/');
+
+ws.on('error', console.error);
+
+ws.on('open', function open() {
+  console.log('connected');
+  ws.send(Date.now());
+});
+
+ws.on('close', function close() {
+  console.log('disconnected');
+});
+
+ws.on('message', function message(data) {
+  console.log(`Round-trip time: ${Date.now() - data} ms`);
+
+  setTimeout(function timeout() {
+    ws.send(Date.now());
+  }, 500);
+});
+```
+
+### Use the Node.js streams API
+
+```js
+import WebSocket, { createWebSocketStream } from 'ws';
+
+const ws = new WebSocket('wss://websocket-echo.com/');
+
+const duplex = createWebSocketStream(ws, { encoding: 'utf8' });
+
+duplex.on('error', console.error);
+
+duplex.pipe(process.stdout);
+process.stdin.pipe(duplex);
+```
+
+### Other examples
+
+For a full example with a browser client communicating with a ws server, see the
+examples folder.
+
+Otherwise, see the test cases.
+
+## FAQ
+
+### How to get the IP address of the client?
+
+The remote IP address can be obtained from the raw socket.
+
+```js
+import { WebSocketServer } from 'ws';
+
+const wss = new WebSocketServer({ port: 8080 });
+
+wss.on('connection', function connection(ws, req) {
+  const ip = req.socket.remoteAddress;
+
+  ws.on('error', console.error);
+});
+```
+
+When the server runs behind a proxy like NGINX, the de-facto standard is to use
+the `X-Forwarded-For` header.
+
+```js
+wss.on('connection', function connection(ws, req) {
+  const ip = req.headers['x-forwarded-for'].split(',')[0].trim();
+
+  ws.on('error', console.error);
+});
+```
+
+### How to detect and close broken connections?
+
+Sometimes, the link between the server and the client can be interrupted in a
+way that keeps both the server and the client unaware of the broken state of the
+connection (e.g. when pulling the cord).
+
+In these cases, ping messages can be used as a means to verify that the remote
+endpoint is still responsive.
+
+```js
+import { WebSocketServer } from 'ws';
+
+function heartbeat() {
+  this.isAlive = true;
+}
+
+const wss = new WebSocketServer({ port: 8080 });
+
+wss.on('connection', function connection(ws) {
+  ws.isAlive = true;
+  ws.on('error', console.error);
+  ws.on('pong', heartbeat);
+});
+
+const interval = setInterval(function ping() {
+  wss.clients.forEach(function each(ws) {
+    if (ws.isAlive === false) return ws.terminate();
+
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 30000);
+
+wss.on('close', function close() {
+  clearInterval(interval);
+});
+```
+
+Pong messages are automatically sent in response to ping messages as required by
+the spec.
+
+Just like the server example above, your clients might as well lose connection
+without knowing it. You might want to add a ping listener on your clients to
+prevent that. A simple implementation would be:
+
+```js
+import WebSocket from 'ws';
+
+function heartbeat() {
+  clearTimeout(this.pingTimeout);
+
+  // Use `WebSocket#terminate()`, which immediately destroys the connection,
+  // instead of `WebSocket#close()`, which waits for the close timer.
+  // Delay should be equal to the interval at which your server
+  // sends out pings plus a conservative assumption of the latency.
+  this.pingTimeout = setTimeout(() => {
+    this.terminate();
+  }, 30000 + 1000);
+}
+
+const client = new WebSocket('wss://websocket-echo.com/');
+
+client.on('error', console.error);
+client.on('open', heartbeat);
+client.on('ping', heartbeat);
+client.on('close', function clear() {
+  clearTimeout(this.pingTimeout);
+});
+```
+
+### How to connect via a proxy?
+
+Use a custom `http.Agent` implementation like [https-proxy-agent][] or
+[socks-proxy-agent][].
+
+## Changelog
+
+We're using the GitHub [releases][changelog] for changelog entries.
+
+## License
+
+[MIT](LICENSE)
+
+[`buffer.isutf8()`]: https://nodejs.org/api/buffer.html#bufferisutf8input
+[`http.websocketMask()`]:
+  https://nodejs.org/api/http.html#httpwebsocketmasksource-mask-output-offset-length
+[`http.websocketUnmask()`]:
+  https://nodejs.org/api/http.html#httpwebsocketunmaskbuffer-mask
+[bufferutil]: https://github.com/websockets/bufferutil
+[changelog]: https://github.com/websockets/ws/releases
+[client-report]: http://websockets.github.io/ws/autobahn/clients/
+[https-proxy-agent]: https://github.com/TooTallNate/node-https-proxy-agent
+[node-zlib-bug]: https://github.com/nodejs/node/issues/8871
+[node-zlib-deflaterawdocs]:
+  https://nodejs.org/api/zlib.html#zlib_zlib_createdeflateraw_options
+[permessage-deflate]: https://tools.ietf.org/html/rfc7692
+[server-report]: http://websockets.github.io/ws/autobahn/servers/
+[session-parse-example]: ./examples/express-session-parse
+[socks-proxy-agent]: https://github.com/TooTallNate/node-socks-proxy-agent
+[utf-8-validate]: https://github.com/websockets/utf-8-validate
+[ws-server-options]: ./doc/ws.md#new-websocketserveroptions-callback
